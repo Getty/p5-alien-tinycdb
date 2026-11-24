@@ -16,7 +16,7 @@ definition and this dist's hazards are in `.claude/rules/alien-tinycdb-rules.md`
 | Implement / refactor / debug the `alienfile`/`dist.ini` build config, `lib/Alien/TinyCDB.pm`, or `t/` | `alien-tinycdb-worker` (default) |
 | Commits, `Changes`, card → done, pre-release audit | `alien-tinycdb-release-manager` |
 
-The agents carry their knowledge via `briefing.skills` (see `.claude/agents/`); the main
+The agents carry their knowledge via `skills:` (see `.claude/agents/`); the main
 agent delegates rather than loading them. The TinyCDB specifics — the `alienfile` build
 recipe (the `Alien::Build` path, `alien_build=1`), share-vs-system probing, the shared
 library built for FFI, that upstream is fetched not vendored, and the consumer contract —

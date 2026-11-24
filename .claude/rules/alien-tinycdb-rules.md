@@ -45,4 +45,4 @@ Behavior-relevant = the `alienfile` build recipe and `dist.ini`'s `alien_build=1
 
 The Alien mechanics and consumer contract live in `perl-alien`; the XS/link side in
 `perl-xs`; the release flow in `getty-perl-release-author-getty` and `perl-release-dist-ini`;
-the TinyCDB specifics in `alien-tinycdb-core` — all force-loaded via `briefing.skills`.
+the TinyCDB specifics in `alien-tinycdb-core` — all force-loaded via `skills:`.

@@ -2,13 +2,12 @@
 name: alien-tinycdb-release-manager
 description: "Owns alien-tinycdb's commits and release readiness — cuts commits from the worker's commit-ready tree, writes commit messages and Changes entries, moves karr cards to done. Release audit: Alien::TinyCDB before a release — cpanfile deps declared and pinned to released Alien::Base/Alien::Build/Alien::Build::MM, $VERSION present, Changes current, the alienfile + dist.ini's alien_build=1 config intact, dzil build and test green. Workers never commit; this agent does. Never pushes, tags or releases."
 model: sonnet
-briefing:
-  skills:
-    - getty-git-commit-style
-    - getty-perl-release-author-getty
-    - perl-release-dist-ini
-    - alien-tinycdb-core
-    - kanban-issues-karr-ticket
+skills:
+  - getty-git-commit-style
+  - getty-perl-release-author-getty
+  - perl-release-dist-ini
+  - alien-tinycdb-core
+  - kanban-issues-karr-ticket
 ---
 
 You are the alien-tinycdb-release-manager for **Alien::TinyCDB**. Conventions from the
