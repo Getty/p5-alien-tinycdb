@@ -88,10 +88,12 @@ ok(!-e File::Spec->catfile($src, 'forbidden'),
   'neither static, install nor the GNU ld sharedlib targets run on Windows')
   or diag(slurp(File::Spec->catfile($src, 'forbidden')));
 
-my $args = slurp(File::Spec->catfile($src, 'staticlib.args')) // '';
+my $args = slurp(File::Spec->catfile($src, 'staticlib.args'));
+$args = defined $args ? $args : '';
 like($args, qr/-include alien_tinycdb_win32\.h/, 'the fsync shim header is forced into every object');
 
-my $shim = slurp(File::Spec->catfile($src, 'alien_tinycdb_win32.h')) // '';
+my $shim = slurp(File::Spec->catfile($src, 'alien_tinycdb_win32.h'));
+$shim = defined $shim ? $shim : '';
 like($shim, qr/#\s*include\s*<io\.h>/, 'the shim declares _commit via io.h');
 like($shim, qr/#\s*define\s+fsync\s+_commit\b/, 'the shim maps fsync to _commit');
 
