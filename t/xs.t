@@ -3,6 +3,8 @@ use strict;
 use warnings;
 use Test::More;
 use Test::Alien;
+use File::Spec;
+use File::Temp qw(tempdir);
 use Alien::TinyCDB;
 
 # The XS consumer path from the POD: compile against ->cflags and link ->libs
@@ -30,10 +32,11 @@ hash(key)
     RETVAL
 
 int
-make_cdb_ok()
+make_cdb_ok(path)
+    const char *path
   CODE:
     struct cdb_make cdbm;
-    FILE *f = tmpfile();
+    FILE *f = fopen(path, "w+b");
     RETVAL = -1;
     if (f) {
       RETVAL = cdb_make_start(&cdbm, fileno(f));
@@ -47,8 +50,12 @@ make_cdb_ok()
     RETVAL
 END_XS
 
+# tmpfile() writes to the drive root on Windows and fails there; use a path.
+my $dir      = tempdir(CLEANUP => 1);
+my $cdb_file = File::Spec->catfile($dir, "t.cdb");
+
 xs_ok { xs => $xs, verbose => 0 }, with_subtest {
-  is(TA_TinyCDB::make_cdb_ok(), 0, 'cdb_make_start/put/finish succeed');
+  is(TA_TinyCDB::make_cdb_ok($cdb_file), 0, 'cdb_make_start/put/finish succeed');
   # the cdb hash of the empty string is the djb seed
   is(TA_TinyCDB::hash(''), 5381, 'cdb_hash("") is the djb seed 5381');
 };

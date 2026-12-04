@@ -51,21 +51,59 @@ share {
   # The prefix is the staging install prefix supplied by Alien::Build; never
   # hardcode a path.
   my @make = ('%{make}', 'prefix=%{.install.prefix}', 'CC=%{cc}', 'CFLAGS=-O2 -fPIC');
-  build [
-    [ @make, 'static' ],
-    [ @make, 'install' ],
-    sub {
-      my ($build) = @_;
-      my @m = ('%{make}', 'prefix=' . $build->install_prop->{prefix}, 'CC=%{cc}', 'CFLAGS=-O2 -fPIC');
-      my $ok = eval {
-        $build->system(@m, 'sharedlib');
-        $build->system(@m, 'install-sharedlib');
-        1;
-      };
-      $build->log("warning: shared libcdb not built, ->dynamic_libs will be empty: $@")
-        unless $ok;
-    },
-  ];
+
+  # Windows (Strawberry Perl: gcc + gmake, usually no sh) cannot run
+  # upstream's `static`/`install` targets: cdb_make.c calls fsync(), which
+  # mingw lacks (it has _commit in io.h) - in the library itself, so every
+  # consumer linking libcdb.a would hit the unresolved symbol - and `install`
+  # is a sh loop (mkdir -p, cp, chmod). There only the library is built, with
+  # a small header forced into every object (-include) that maps fsync to
+  # _commit, and cdb.h + libcdb.a are copied into the staging prefix from
+  # perl. The cdb tool, man pages and libcdb.pc are not part of the Alien's
+  # interface. The GNU ld shared library is skipped, ->dynamic_libs stays
+  # empty. The platform is decided when the alienfile is loaded.
+  my $windows = $^O eq 'MSWin32';
+
+  if ($windows) {
+    build [
+      sub {
+        open my $fh, '>', 'alien_tinycdb_win32.h' or die "alien_tinycdb_win32.h: $!";
+        print $fh "#include <io.h>\n#define fsync _commit\n";
+        close $fh or die "alien_tinycdb_win32.h: $!";
+      },
+      [ '%{make}', 'CC=%{cc}', 'CFLAGS=-O2 -include alien_tinycdb_win32.h', 'staticlib' ],
+      sub {
+        my ($build) = @_;
+        require File::Copy;
+        require File::Path;
+        require File::Spec;
+        my $prefix = $build->install_prop->{prefix};
+        for my $f (['cdb.h', 'include'], ['libcdb.a', 'lib']) {
+          my $dir = File::Spec->catdir($prefix, $f->[1]);
+          File::Path::make_path($dir);
+          File::Copy::copy($f->[0], $dir) or die "install $f->[0] to $dir: $!";
+        }
+        $build->log('warning: shared libcdb not built on Windows, ->dynamic_libs will be empty');
+      },
+    ];
+  }
+  else {
+    build [
+      [ @make, 'static' ],
+      [ @make, 'install' ],
+      sub {
+        my ($build) = @_;
+        my @m = ('%{make}', 'prefix=' . $build->install_prop->{prefix}, 'CC=%{cc}', 'CFLAGS=-O2 -fPIC');
+        my $ok = eval {
+          $build->system(@m, 'sharedlib');
+          $build->system(@m, 'install-sharedlib');
+          1;
+        };
+        $build->log("warning: shared libcdb not built, ->dynamic_libs will be empty: $@")
+          unless $ok;
+      },
+    ];
+  }
 
   # Move the shared libraries into their own dynamic/ directory, keeping
   # ->libs (static link against libcdb.a) and ->dynamic_libs (the .so, for

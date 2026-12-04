@@ -11,6 +11,9 @@ Revision history for Alien-TinyCDB
       implementation
     - Share build compiles TinyCDB with perl's C compiler instead of
       upstream's hard-coded cc, so hosts with only gcc can build it
+    - Share build works on Windows (Strawberry Perl): it builds only
+      libcdb.a with fsync mapped to _commit and installs cdb.h and the
+      library without a shell; dynamic_libs is empty there
 
 0.001     2026-09-18 04:33:51Z
     - Initial release
