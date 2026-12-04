@@ -1,0 +1,29 @@
+---
+class: standard
+completed: 2026-12-04T21:31:30Z
+created: 2026-12-04T21:26:12Z
+id: 10
+priority: high
+started: 2026-12-04T21:31:30Z
+status: done
+tags:
+- bug
+- portability
+title: Tests parse on perl 5.8 again (no // in t/windows.t)
+updated: 2026-12-04T21:31:30Z
+---
+
+Pre-release smoke on perl 5.8.9 (bin/smoke --remote machamp; the dist declares no minimum perl, so smokers on 5.8 test it) fails t/windows.t at compile time:
+
+    Semicolon seems to be missing at t/windows.t line 95.
+    Global symbol "$args" requires explicit package name at t/windows.t line 91.
+    syntax error at t/windows.t line 92, near "\."
+
+Lines 91 and 94 use `//` (defined-or), which perl 5.8 does not have. The library built and passed on 5.8.9 before (the Solaris reports of 0.001 were about `CC = cc`, not the perl), so only the new test breaks it.
+
+Done when:
+- t/windows.t and every other file in t/, lib/ and the alienfile parse and run on perl 5.8: `//` and `//=` written out (`defined $x ? $x : ''`), no other 5.10 syntax (`say`, `state`, `\K`, `\R`, named captures, `...`). Check them all and list on the card what you changed.
+- The hub runs `bin/smoke --perl 5.8 p5-alien-tinycdb` and the machamp 5.8.9 run. If something in the build itself needs 5.10, declare `requires 'perl', '5.010'` in the cpanfile instead and say why on the card.
+- No Changes line for a test-only change. If you declare a minimum perl, add one line for users, with no card number.
+
+Fixed in 4e188af on branch ct-1204n: t/windows.t lines 91/94 '//' written out as defined-ternary. Audited t/*.t, lib/Alien/TinyCDB.pm (the '...' are POD only) and alienfile for say/state/K/R/named captures/'//=': none found, nothing else changed. No minimum perl declared, no Changes line (test-only). Offline prove -lr t/: windows/compiler/alienfile pass; load/ffi/xs fail here only because the worktree has no built share dir (needs dzil test). No perl 5.8 available locally, so bin/smoke --perl 5.8 and the machamp 5.8.9 run are still for the hub.
