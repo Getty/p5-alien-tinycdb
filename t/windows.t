@@ -23,18 +23,32 @@ mkdir $src or die "mkdir $src: $!";
 
 sub slurp { open my $fh, '<', $_[0] or return; local $/; scalar <$fh> }
 
+# Every recipe must run under sh and under cmd.exe (Strawberry's gmake has no
+# sh): no quotes except double quotes, no `|`, `;` or redirection. A recorder
+# script that the test writes does the work, called through perl's own path.
+my $recorder = File::Spec->catfile($src, 'rec.pl');
+open my $rec, '>', $recorder or die "$recorder: $!";
+print $rec <<'RECORDER';
+my $file = shift;
+open my $fh, '>>', $file or die "$file: $!";
+print $fh "@ARGV\n";
+close $fh or die "$file: $!";
+RECORDER
+close $rec;
+
+my $perl = $^X;
 open my $mk, '>', File::Spec->catfile($src, 'Makefile') or die "Makefile: $!";
-print $mk <<'MAKEFILE';
+print $mk <<"MAKEFILE";
 CC = upstream-default-cc
 CFLAGS = -O2
 
 staticlib:
-	echo '$(CC)|$(CFLAGS)' > staticlib.args
-	echo lib > libcdb.a
+\t"$perl" rec.pl staticlib.args \$(CC) \$(CFLAGS)
+\t"$perl" rec.pl libcdb.a lib
 
 static install sharedlib install-sharedlib:
-	echo $@ >> forbidden
-	exit 1
+\t"$perl" rec.pl forbidden \$@
+\t"$perl" -e "exit 1"
 MAKEFILE
 close $mk;
 open my $h, '>', File::Spec->catfile($src, 'cdb.h') or die "cdb.h: $!";
