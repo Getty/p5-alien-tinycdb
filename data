@@ -1,0 +1,38 @@
+---
+claimed_at: 2026-12-04T11:21:34Z
+claimed_by: ct-1204
+class: standard
+completed: 2026-12-04T11:21:34Z
+created: 2026-12-04T09:04:18Z
+id: 8
+priority: high
+started: 2026-12-04T11:21:34Z
+status: done
+tags:
+- cpantesters
+- tests
+title: '0.001 CPAN Testers: the FAIL reports of Alien-TinyCDB 0.001'
+updated: 2026-12-04T11:21:34Z
+---
+
+Alien-TinyCDB 0.001 on CPAN Testers (2026-12-04): 2 FAIL, 173 PASS. The causes below are grouped by the first failing file and its first message; they are leads, not findings.
+
+Groups (count, first failing file :: first message; perl/OS):
+  2x - :: external command failed at …/Alien/Build/CommandSequence.pm line 88.
+     5.8.9/solaris(2)
+
+Coordinator's reading: Solaris, perl 5.8.9: the build fails ("external command failed"). Read both reports: is it the perl version (then declare the floor), a Solaris make/cc difference in the alienfile, or the tester's environment?
+
+Done: every cause either fixed here (test red before, green after) or shown to be fixed on main already (name the commit) or a genuine platform limit (skip with reason, only there). Full suite green.
+
+2026-12-04 11:08 WIP: cause found. Both FAIL reports (5.8.9, i86pc-solaris-64 and -thread-multi-64, OmniOS) die in 'make static sharedlib' with 'sh: cc: not found': upstream's Makefile hard-codes CC = cc, the alienfile passes no CC, and the host has only gcc (perl Configure -Dcc=gcc). Download and Alien::Build 2.87 ran fine on 5.8.9, so no perl floor. The 7 Solaris UNKNOWN reports (5.40/5.42) and the 3 MSWin32 UNKNOWN (Strawberry, cc='gcc') fail at the same spot. Fix: hand make CC=%{cc} (perl's $Config{cc}). main (d2f0045) still lacks it.
+
+2026-12-04 11:10 WIP: fix + test ready (uncommitted). alienfile hands every make call CC=%{cc} (perl's $Config{cc}); t/compiler.t runs the alienfile's build step against a stand-in Makefile whose own default is CC = upstream-default-cc and asserts each target got $Config{cc}: red on main (4/5, got upstream-default-cc), green with the fix. End-to-end: share build with a PATH whose cc exits 127 reproduces the smoker failure on main (cc: not found, external command failed) and passes with the fix incl. t/xs.t, t/ffi.t, t/load.t (22 tests). Decision: CC only, not perl's ccflags/ldflags (-m64 etc.): upstream's static target also links the cdb binary with LDFLAGS, and Apple's universal ccflags (-arch x2) would break ar on fat objects; if OmniOS gcc defaults to 32-bit the next smoker run shows 'wrong ELF class' in t/xs.t - that would be a new cause, not verifiable here.
+
+2026-12-04 11:18 Also found: alienfile sharedlib step — $build->system returns the exit status and never dies, so the eval/'warning: shared libcdb not built' branch never fires; a failing sharedlib is silent and install-sharedlib still runs. The static build survives as intended, but the comment's promised warning is dead code.
+
+2026-12-04 11:18 Also found: skill alien-tinycdb-core (repo-owned) still describes the pre-pin recipe (http start_url, newest tarball unpinned, 'static sharedlib' in one make call); the alienfile pins tinycdb-0.81 over https with SHA256 and splits the steps.
+
+2026-12-04 11:18 Also found: the 3 MSWin32 UNKNOWN reports of 0.001 (Strawberry, cc='gcc') fail on the same 'cc' call and are covered by this fix; upstream's install target is sh-based, so the Windows smoker may hit a next wall there.
+
+2026-12-04 11:19 Done on branch ct-1204, commit c5bd404 'Build TinyCDB with perl's C compiler, not upstream's cc (k8)'. Cause (both FAILs, plus the 7 Solaris and 3 MSWin32 UNKNOWNs of 0.001): upstream Makefile's CC = cc, host has only gcc. Not a perl floor (download + Alien::Build ran on 5.8.9; same failure on 5.40/5.42). Fix: alienfile passes CC=%{cc} to every make call. Test t/compiler.t red on main (4/5), green after. Verified: dzil test (system path, offline) 7 files/24 tests PASS; forced share build with cc removed from PATH: red on main (cc: not found), green with fix incl. xs/ffi/load (22 tests). prove -lr t/ in the bare tree: load/ffi/xs fail identically on main (need the built Alien, pre-existing).
