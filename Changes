@@ -9,6 +9,8 @@ Revision history for Alien-TinyCDB
       static build; dynamic_libs is empty there
     - Document CDB_File correctly as an XS module with its own cdb
       implementation
+    - Share build compiles TinyCDB with perl's C compiler instead of
+      upstream's hard-coded cc, so hosts with only gcc can build it
 
 0.001     2026-09-18 04:33:51Z
     - Initial release

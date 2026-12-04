@@ -43,15 +43,20 @@ share {
   # ->dynamic_libs (FFI::Platypus), but on a linker that does not know those
   # flags it must not take the static build, i.e. the XS path, down with it:
   # there it is skipped with a warning and ->dynamic_libs stays empty.
+  #
+  # The Makefile also hard-codes CC = cc, which not every host has: OmniOS and
+  # Strawberry Perl ship only gcc. CC is therefore the compiler perl was built
+  # with (%{cc}, i.e. $Config{cc}), the one an XS consumer compiles with
+  # anyway; LD follows it (LD = $(CC)).
   # The prefix is the staging install prefix supplied by Alien::Build; never
   # hardcode a path.
-  my @make = ('%{make}', 'prefix=%{.install.prefix}', 'CFLAGS=-O2 -fPIC');
+  my @make = ('%{make}', 'prefix=%{.install.prefix}', 'CC=%{cc}', 'CFLAGS=-O2 -fPIC');
   build [
     [ @make, 'static' ],
     [ @make, 'install' ],
     sub {
       my ($build) = @_;
-      my @m = ('%{make}', 'prefix=' . $build->install_prop->{prefix}, 'CFLAGS=-O2 -fPIC');
+      my @m = ('%{make}', 'prefix=' . $build->install_prop->{prefix}, 'CC=%{cc}', 'CFLAGS=-O2 -fPIC');
       my $ok = eval {
         $build->system(@m, 'sharedlib');
         $build->system(@m, 'install-sharedlib');
