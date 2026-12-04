@@ -1,0 +1,38 @@
+---
+claimed_at: 2026-12-04T14:20:34Z
+claimed_by: worker
+class: standard
+completed: 2026-12-04T14:20:34Z
+created: 2026-12-04T12:58:37Z
+id: 9
+priority: high
+started: 2026-12-04T14:20:34Z
+status: done
+tags:
+- build
+- windows
+- cpantesters
+title: 'Share build fails on Strawberry perl: fsync and make install'
+updated: 2026-12-04T14:20:34Z
+---
+
+Windows pre-release smoke (Strawberry perl 5.42.3, gcc 13.2, gmake): the share build fails.
+
+    gmake prefix=... CC=gcc CFLAGS=-O2 -fPIC static
+    cdb_make.c:168:10: warning: implicit declaration of function 'fsync'
+    rm -f libcdb.a -> process_begin: CreateProcess(NULL, rm -f libcdb.a, ...) failed. (ignored)
+    gcc -o cdb cdb.o libcdb.a
+    ld.exe: libcdb.a(cdb_make.o):cdb_make.c:(.text+0x568): undefined reference to `fsync'
+    gmake[1]: *** [makefile:99: cdb] Error 1
+
+On CPAN, 0.001 got UNKNOWN on all three MSWin32 reports: the hard-coded CC = cc did not exist there. The current main passes CC=%{cc}, so the build now gets further and fails here, which turns those UNKNOWN reports into FAIL.
+
+What upstream 0.81 does (read the Makefile yourself, this is the coordinator's reading):
+- fsync is called in cdb_make.c (cdb_make_finish), i.e. in the library itself, not only in the cdb tool. Building only libcdb.a would therefore still leave every consumer that links libcdb.a with an unresolved fsync on mingw. The mapping has to go into the library build. mingw has _commit (io.h). A plain -Dfsync=_commit relies on an implicit declaration: gcc 13 warns, newer gcc rejects it. A forced include or a small shim header is the safer way.
+- `static` = staticlib + the cdb tool; `install` = install-all, which builds `all` and installs cdb.h, the man pages, the cdb binary, libcdb.a and libcdb.pc through a `set -- ...; $(do_install)` shell loop with mkdir -p/cp/chmod. Strawberry's gmake runs recipes through cmd.exe when no sh is around (rm -f already failed above), so `make install` is not expected to work there either.
+
+Done: on MSWin32 (Strawberry: gcc + gmake, no sh) the share build produces libcdb.a without an unresolved fsync and installs cdb.h + libcdb.a (+ libcdb.pc if the gather needs it) into the staging prefix without relying on sh. The cdb tool and the man pages are not part of this Alien's interface, so skip them where they are in the way. ->dynamic_libs may stay empty on Windows, with the existing warning. Linux and the other platforms keep building exactly as now, with the same files in the same places. If Windows turns out to be impossible, say why and decide between a clean NA (OS unsupported at configure time) and the build; a FAIL is not an outcome. t/xs.t and t/ffi.t must pass or skip with a reason on MSWin32. Linux suite green, including a fresh share build: ALIEN_INSTALL_TYPE=share, via dzil build + perl Makefile.PL && make test in the build dir, because prove -l does not run the alienfile. The hub runs the Windows smoke (machoke) to confirm.
+
+Commit 7dac5e3 on branch worktree-ct-1204b. Windows: alienfile builds staticlib only, -include alien_tinycdb_win32.h (io.h, fsync->_commit), copies cdb.h/libcdb.a to stage from perl, no sh; dynamic_libs empty. Linux recipe untouched. t/windows.t red vs old recipe (7/7), green now; Linux share build make test green (29 tests). t/xs.t uses a temp path instead of tmpfile() (fails on Windows). Not verified on real Windows: needs the hub smoke (machoke). libcdb.pc not installed (gather sets flags itself).
+
+k9 follow-up: b600ec5 on ct-1204c. compiler.t and windows.t stand-in recipes now call a perl recorder script (no pipe, quote or semicolon); compiler.t forces the non-Windows recipe. Old tests red under a cmd-like SHELL wrapper (windows.t 1,3,6,7), new green. Share build make test 29 green.
