@@ -1,6 +1,7 @@
 Revision history for Alien-TinyCDB
 
 {{$NEXT}}
+    - Requires parent, which the modules use; perl ships it from 5.10.1 on.
     - Share build fetches a pinned TinyCDB release (0.81) over https and
       verifies its SHA256 digest
     - Share build compiles libcdb.a with -fPIC so XS consumers can link it
